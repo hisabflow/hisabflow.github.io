@@ -1010,7 +1010,19 @@ R.ai=function(){return `<section class="ai-screen">
 window.AIC=window.AIC||[];
 const aiPM=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return LD(d).slice(0,7)};
 function aiChatHtml(){return AIC.map(m=>`<div class="ai-msg ${m.r}">${esc(m.t).replace(/\n/g,'<br>')}</div>`).join('')}
+function aiCat(q){
+  const k=x=>String(x).normalize('NFC').toLowerCase().replace(/\s+/g,'');
+  if(/বাজেট|budget/i.test(q))return null;
+  const my=S.myCats||{},all=[...new Set([...(my.out||[]),...(my.in||[]),...CE,...CI,...S.tx.map(x=>x.cat)])].filter(c=>c&&k(q).includes(k(c))).sort((a,b)=>b.length-a.length);
+  if(!all.length)return null;
+  const c=all[0],L=S.tx.filter(x=>x.cat==c);
+  if(!L.length)return '"'+c+'" খাতে এখনো কোনো হিসাব সেভ হয়নি।';
+  const tot=a=>a.reduce((n,x)=>n+D(x.amt||0,x.cur),0),part=(t,label)=>{const a=L.filter(x=>x.t==t);if(!a.length)return '';
+    return '\n'+label+' — এই মাসে: '+M(tot(a.filter(thisM)))+', গত মাসে: '+M(tot(a.filter(x=>ym(x.date)==aiPM())))+', মোট: '+M(tot(a))+' ('+bn(a.length)+' বার)'};
+  const last=[...L].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,3);
+  return '"'+c+'" খাতের হিসাব:'+part('out','খরচ')+part('in','আয়')+'\nশেষ এন্ট্রি:\n'+last.map(x=>x.date+' — '+M(D(x.amt||0,x.cur))+(x.note?' ('+x.note+')':'')).join('\n')}
 function aiAnswer(q){
+  const byCat=aiCat(q);if(byCat)return byCat;
  const n=q.toLowerCase(),lastM=x=>ym(x.date)==aiPM();
  const i=sum('in',thisM),e=sum('out',thisM),o=outM(),li=sum('in',lastM),le=sum('out',lastM),lo=outM(lastM);
  if(!S.tx.length&&!S.give.length&&!S.send.length)return 'এখনো কোনো হিসাব যোগ হয়নি। হোম থেকে আয় বা খরচ যোগ করলে আমি বিশ্লেষণ করে দিতে পারব।';
@@ -2320,6 +2332,8 @@ setTimeout(()=>{if(V=='home')go()},0);
 .gx .f{position:absolute;inset:0;padding:26px 24px;display:flex;flex-direction:column;justify-content:center;gap:10px;transition:opacity .35s}
 .gx h1{margin:0;padding-left:34px;font-size:26px;color:#fff}.gx h1 span{color:#5cc4ff}
 .gx .f input{width:100%;box-sizing:border-box;height:46px;margin:0;padding:0 12px;border-radius:10px;border:1px solid rgba(130,170,200,.3);background:#050d18!important;color:#fff;font-size:15px;text-align:left}
+.gx .pw{position:relative}.gx .pw input{padding-right:52px!important}
+.gx .pw button{position:absolute;right:1px;top:1px;width:46px;height:44px;padding:0;border:0;background:none!important;box-shadow:none;font-size:18px}
 .gx .p,.gx .o{width:100%;height:46px;flex:none;border-radius:10px;font-weight:700;font-size:15px;font-family:inherit}
 .gx .p{border:0;background:linear-gradient(#63cbff,#1ba4ee)!important;color:#04121f}
 .gx .o{border:1px solid rgba(130,170,200,.3);background:#050d18!important;color:#fff}
@@ -2344,13 +2358,14 @@ l.innerHTML=`<div class="w"><button type="button" class="ln"></button><div class
 const q=x=>l.querySelector(x),f=q('.f'),say=k=>q('.msg').textContent=T[lg][k]||T[lg].er;
 q('.w').style.zoom=Math.min(1,innerWidth/358);
 const draw=()=>{const t=T[lg],v={};f.querySelectorAll('input').forEach(i=>v[i.name]=i.value);
-const I=(n,y,ph,ac)=>`<input name="${n}" type="${y}" placeholder="${ph}" aria-label="${ph}" autocomplete="${ac}">`;
+const I=(n,y,ph,ac)=>{const h=`<input name="${n}" type="${y}" placeholder="${ph}" aria-label="${ph}" autocomplete="${ac}">`;return y!='password'?h:`<div class="pw">${h}<button type="button" data-eye aria-label="Show password" aria-pressed="false">👁️</button></div>`};
 q('.ln').textContent=t.other;
 f.innerHTML=`<h1>${up?t.b:t.a}</h1>${up?I('n','text',t.n,'name'):''}${I('e','email',t.e,'email')}${I('p','password',t.p,up?'new-password':'current-password')}${up?I('p2','password',t.p2,'new-password'):`<button type="button" class="a" data-f>${t.f}</button>`}<div class="msg" role="alert"></div><button class="p">${up?t.up:t.in}</button><button type="button" class="o" data-g><b style="color:#6ea8ff">G</b> ${t.gg}</button><button type="button" class="a" data-s>${up?t.toI:t.toU}</button>`;
 f.querySelectorAll('input').forEach(i=>i.value=v[i.name]||'')};
 const code=e=>{const c=(e&&e.code)||'';say(/invalid-cred|wrong-pass|user-not|invalid-email/.test(c)?'bad':/in-use/.test(c)?'used':/weak/.test(c)?'weak':/not-allowed/.test(c)?'off':/network/.test(c)?'net':'er')};
 q('.ln').onclick=()=>{lg=lg=='en'?'bn':'en';localStorage.hf_ll=lg;draw()};
 f.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;
+ if(b.hasAttribute('data-eye')){const i=b.previousElementSibling,show=i.type=='password';i.type=show?'text':'password';b.textContent=show?'🙈':'👁️';b.setAttribute('aria-pressed',show);return}
  if(b.hasAttribute('data-g'))return g.onclick();
  if(b.hasAttribute('data-s')){const c=q('.c');if(c.classList.contains('go'))return;c.classList.add('go');setTimeout(()=>{up=!up;draw()},500);setTimeout(()=>q('.f').style.opacity=1,900);setTimeout(()=>{c.classList.remove('go');f.style.opacity=''},1600);return}
  if(b.hasAttribute('data-f')){const e=f.e.value.trim();if(!e)return say('fill');try{const m=await fbLoad();await m.Au.sendPasswordResetEmail(m.auth,e);say('sent')}catch(x){code(x)}}};
@@ -2368,13 +2383,26 @@ html body{padding-bottom:0!important}
 html body main{max-width:1180px!important;padding:20px 28px 40px 132px!important}
 html body nav.hf-dock{left:18px!important;top:50%!important;bottom:auto!important;transform:translateY(-50%)!important;width:92px!important;height:auto!important;max-height:94vh;overflow:auto;display:flex!important;flex-direction:column!important;gap:8px;padding:12px 8px!important;border-radius:26px!important}
 html body nav.hf-dock>button{width:100%!important;flex:none!important;margin:0!important;min-height:60px}
-html body .hx-home{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
-html body .hx-home>*{min-width:0;margin:0!important}
-html body .hx-home>.hx-hello{grid-column:1/-1}
+html body .hx-home.pc2{display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+html body .hx-home.pc2>.hx-hello{grid-column:1/-1;margin:0!important}
+html body .pc-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+html body .pc-col>*{margin:0!important}
+html body main{max-width:1080px!important;padding:16px 0 32px!important;margin:0 auto!important}
+html body nav.hf-dock{left:max(12px,calc(50% - 658px))!important}
 html body .hx-add-in{max-width:760px!important}
 html body .hx-cats{grid-template-columns:repeat(6,1fr)!important}
 html body .md{align-items:center!important}
 html body .sh{max-width:640px!important;border-radius:24px!important}
 }
+@media(min-width:900px) and (max-width:1319px){html body main{margin:0 16px 0 122px!important;max-width:none!important}}
 </style>
+<script id="pc-js">
+(()=>{const mq=matchMedia('(min-width:900px)'),app=document.getElementById('app');
+const split=()=>{const h=app.querySelector('.hx-home');if(!mq.matches||!h||h.classList.contains('pc2'))return;
+ const L=document.createElement('div'),R=document.createElement('div');L.className=R.className='pc-col';
+ [...h.children].forEach(e=>{if(e.matches('.hx-hello'))return;(e.matches('.hx-ask,.bd-tiles,.hx-sec,.hx-card')?R:L).append(e)});
+ h.append(L,R);h.classList.add('pc2')};
+new MutationObserver(split).observe(app,{childList:true,subtree:true});
+mq.addEventListener('change',()=>go());split()})();
+</script>
 </body></html>
